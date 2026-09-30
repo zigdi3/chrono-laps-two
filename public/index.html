@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chrono Laps</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="wrap">
+    <header>
+      <h1>Chrono Laps</h1>
+      <div id="status" class="status idle">ready</div>
+    </header>
+
+    <section class="clock">
+      <div id="phase" class="phase">COUNTDOWN</div>
+      <div id="time" class="time">0.000</div>
+      <div class="sub">
+        <span>lap <b id="curLap">0</b>/<span id="totalLaps">4</span></span>
+        <span id="totalElapsed">0.000 s</span>
+      </div>
+      <div class="bar"><div id="barFill"></div></div>
+      <div class="controls">
+        <button id="btnStart" class="primary">Start</button>
+        <button id="btnPause">Pause</button>
+        <button id="btnReset">Reset</button>
+        <button id="btnBeep">Test sound</button>
+        <button id="btnMaximize">Maximize</button>
+        <button id="btnSizeReset">Reset size</button>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Config</h2>
+      <div class="grid">
+        <label>Laps
+          <input id="cfgLaps" type="number" min="1" max="999" />
+        </label>
+        <label>Lap time (ms)
+          <input id="cfgLapTime" type="number" min="100" step="100" />
+        </label>
+        <label>Rest between laps (ms)
+          <input id="cfgRest" type="number" min="0" step="100" />
+        </label>
+        <label>Init countdown (ms)
+          <input id="cfgInit" type="number" min="0" step="100" />
+        </label>
+      </div>
+
+      <h3>Sounds</h3>
+      <div class="grid">
+        <label>Start lap sound
+          <select id="cfgStartSound"></select>
+          <input id="fileStart" type="file" accept="audio/mpeg,audio/wav" hidden />
+          <button class="mini" id="btnUpStart">Upload mp3</button>
+        </label>
+        <label>End lap / countdown sound
+          <select id="cfgEndSound"></select>
+          <input id="fileEnd" type="file" accept="audio/mpeg,audio/wav" hidden />
+          <button class="mini" id="btnUpEnd">Upload mp3</button>
+        </label>
+      </div>
+
+      <div class="actions">
+        <button id="btnSave">Save to server (config.json)</button>
+        <button id="btnBackup">Download backup</button>
+        <button id="btnLoad">Load from server</button>
+        <button id="btnLoadFile">Load from file</button>
+        <input id="fileCfg" type="file" accept=".json,application/json" hidden />
+      </div>
+      <div id="msg" class="msg"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Lap log</h2>
+      <table id="log">
+        <thead>
+          <tr><th>#</th><th>duration</th><th>rest</th><th>cumulative</th></tr>
+        </thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
