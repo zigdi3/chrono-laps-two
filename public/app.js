@@ -97,10 +97,18 @@
 
   async function api(url, opts) {
     if (!API_BASE) throw new Error('server offline');
-    const r = await fetch(API_BASE + url, opts);
+    const doFetch = (window.ChronoAuth && window.ChronoAuth.authFetch) || fetch;
+    const r = await doFetch(API_BASE + url, opts);
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status));
     return j;
+  }
+
+  // Login gate: when SSO is live and the user is not signed in, the timer is
+  // blocked behind the paywall overlay.
+  function gateOpen() {
+    const A = window.ChronoAuth;
+    return !A || !A.isEnabled() || A.isAuthenticated();
   }
 
   function playSound(url) {
@@ -343,6 +351,10 @@
 
   // ---- buttons ----
   $('btnStart').onclick = () => {
+    if (!gateOpen()) {
+      if (window.ChronoAuth) window.ChronoAuth.showPaywall();
+      return;
+    }
     if (S.phase === 'paused') { resume(); return; }
     if (S.phase === 'idle' || S.phase === 'done') { start(); return; }
     pause();
@@ -493,6 +505,12 @@
   (async () => {
     API_BASE = await resolveApiBase();
     hasServer = !!API_BASE;
+    if (window.ChronoAuth) {
+      window.ChronoAuth.setApiBase(API_BASE);
+      try {
+        await window.ChronoAuth.init(API_BASE);
+      } catch { }
+    }
     config = (await fetchConfig()) || loadLocal() || { ...DEFAULTS };
     saveLocal(config);
     loadCfgIntoForm();

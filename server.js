@@ -1,6 +1,12 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const cfgStore = require('./config-store');
+const userStore = require('./user-store');
+const auth = require('./server-auth');
+
+// Load .env if present (Node >= 20.12); ignore when absent.
+try { process.loadEnvFile(path.join(__dirname, '.env')); } catch { }
 
 const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
@@ -21,14 +27,7 @@ const MIME = {
   '.ico': 'image/x-icon',
 };
 
-const DEFAULT_CONFIG = {
-  laps: 4,
-  lapTimeMs: 60000,
-  restMs: 30000,
-  initCountdownMs: 5000,
-  startSound: 'https://cdn.jsdelivr.net/gh/replit/kaboom@2000.2.9/assets/sounds/blip.mp3',
-  endSound: 'https://cdn.jsdelivr.net/gh/replit/kaboom@2000.2.9/assets/sounds/bell.mp3',
-};
+const DEFAULT_CONFIG = cfgStore.DEFAULTS;
 
 function makeWav(freq, dur, vol) {
   const rate = 44100;
@@ -69,19 +68,38 @@ function ensureDefaults() {
 }
 
 function readConfig() {
-  try {
-    const c = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
-    return { ...DEFAULT_CONFIG, ...c };
-  } catch {
-    return { ...DEFAULT_CONFIG };
-  }
+  return cfgStore.getConfig();
 }
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
+
+// SSO is "live" only when we can verify Google tokens, sign JWTs and persist
+// users. Any missing piece keeps the app ungated (static/Netlify parity).
+function authEnabled() {
+  return auth.isConfigured() && cfgStore.isConnected();
+}
+
+// Returns true when the request may proceed. When the gate is off we always
+// allow; when it is on we require a valid Bearer token.
+function requireAuth(req, res) {
+  if (!authEnabled()) return true;
+  const token = auth.bearer(req);
+  if (!token) {
+    sendJson(res, 401, { error: 'unauthorized' });
+    return false;
+  }
+  try {
+    auth.verifyToken(token);
+    return true;
+  } catch {
+    sendJson(res, 401, { error: 'unauthorized' });
+    return false;
+  }
+}
 
 function send(res, code, body, mime) {
   res.writeHead(code, { 'Content-Type': mime || 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...CORS });
@@ -155,15 +173,70 @@ const server = http.createServer(async (req, res) => {
       res.end();
       return;
     }
+    if (p === '/auth/config' && req.method === 'GET') {
+      const enabled = authEnabled();
+      sendJson(res, 200, { enabled, googleClientId: enabled ? auth.googleClientId() : '' });
+      return;
+    }
+    if (p === '/auth/google' && req.method === 'POST') {
+      if (!authEnabled()) {
+        sendJson(res, 503, { error: 'auth not configured' });
+        return;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(await readBody(req));
+      } catch {
+        sendJson(res, 400, { error: 'invalid JSON' });
+        return;
+      }
+      let profile;
+      try {
+        profile = await auth.verifyGoogleCredential(parsed.credential);
+      } catch {
+        sendJson(res, 401, { error: 'invalid google credential' });
+        return;
+      }
+      const user = userStore.strip(await userStore.findOrCreateGoogleUser(profile));
+      const token = auth.signToken(user);
+      sendJson(res, 200, {
+        token,
+        ssoid: user.userId,
+        name: user.name,
+        email: user.email,
+        picture: user.picture,
+      });
+      return;
+    }
+    if (p === '/auth/validate') {
+      const token = auth.bearer(req);
+      if (!auth.isConfigured() || !token) {
+        sendJson(res, 200, { valid: false });
+        return;
+      }
+      try {
+        const payload = auth.verifyToken(token);
+        sendJson(res, 200, {
+          valid: true,
+          ssoid: payload.sub,
+          name: payload.name,
+          email: payload.email,
+        });
+      } catch {
+        sendJson(res, 200, { valid: false });
+      }
+      return;
+    }
     if (p === '/api/config' && req.method === 'GET') {
-      sendJson(res, 200, readConfig());
+      sendJson(res, 200, await readConfig());
       return;
     }
     if (p === '/api/config' && req.method === 'POST') {
+      if (!requireAuth(req, res)) return;
       const body = await readBody(req);
       const c = JSON.parse(body);
       const cfg = {
-        ...readConfig(),
+        ...(await readConfig()),
         ...c,
         laps: clampInt(c.laps, 1, 999, DEFAULT_CONFIG.laps),
         lapTimeMs: clampInt(c.lapTimeMs, 100, 86400000, DEFAULT_CONFIG.lapTimeMs),
@@ -172,11 +245,11 @@ const server = http.createServer(async (req, res) => {
         startSound: String(c.startSound || DEFAULT_CONFIG.startSound),
         endSound: String(c.endSound || DEFAULT_CONFIG.endSound),
       };
-      fs.writeFileSync(CONFIG_FILE, JSON.stringify(cfg, null, 2));
-      sendJson(res, 200, cfg);
+      sendJson(res, 200, await cfgStore.saveConfig(cfg));
       return;
     }
     if (p === '/api/upload' && req.method === 'POST') {
+      if (!requireAuth(req, res)) return;
       const body = await readBody(req);
       const out = await handleUpload(body);
       sendJson(res, 200, out);
@@ -211,6 +284,11 @@ function clampInt(v, min, max, dflt) {
 }
 
 ensureDefaults();
-server.listen(PORT, () => {
-  console.log('chrono-laps running at http://localhost:' + PORT);
-});
+
+(async () => {
+  await cfgStore.connect();
+  server.listen(PORT, () => {
+    console.log('chrono-laps running at http://localhost:' + PORT);
+    console.log('config storage: ' + (cfgStore.isConnected() ? 'MongoDB (config_table)' : 'data/config.json'));
+  });
+})();
