@@ -1,0 +1,45 @@
+# Render Blueprint — deploys chrono-laps as a single free Node web service.
+#
+# server.js already serves the static frontend (public/) AND hosts the /auth
+# endpoints, so one Free web service covers the whole monorepo. If you later
+# split static from API, add a second service with runtime: static and its own
+# rootDir / staticPublishPath.
+#
+# Notes
+#  - Free web services spin down after 15 min idle (~1 min cold start) and have
+#    an ephemeral filesystem: uploaded sounds in public/sounds/ do NOT persist.
+#    Timer config does persist when MONGODB_URI is set (stored in Mongo).
+#  - Render has no managed MongoDB. Point MONGODB_URI at a free MongoDB Atlas
+#    M0 cluster (or leave it unset to fall back to data/config.json).
+#  - The login gate stays OFF until both GOOGLE_CLIENT_ID and JWT_SECRET are set
+#    (JWT_SECRET is auto-generated below).
+
+services:
+  - type: web
+    name: chrono-laps
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: master
+    autoDeploy: true
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: MONGODB_URI
+        sync: false
+    buildFilter:
+      paths:
+        - public/**
+        - server.js
+        - server-auth.js
+        - user-store.js
+        - config-store.js
+        - package.json
+        - package-lock.json

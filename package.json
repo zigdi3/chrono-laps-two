@@ -6,6 +6,9 @@
   "scripts": {
     "start": "node server.js"
   },
+  "engines": {
+    "node": ">=20.12"
+  },
   "license": "MIT",
   "dependencies": {
     "google-auth-library": "^11.4.1",
