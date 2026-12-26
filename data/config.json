@@ -1,8 +1,8 @@
 {
   "laps": 4,
-  "lapTimeMs": 20000,
-  "restMs": 5000,
-  "initCountdownMs": 3000,
-  "startSound": "https://cdn.jsdelivr.net/gh/replit/kaboom@2000.2.9/assets/sounds/blip.mp3",
-  "endSound": "https://cdn.jsdelivr.net/gh/replit/kaboom@2000.2.9/assets/sounds/bell.mp3"
+  "lapTimeMs": 35000,
+  "restMs": 60000,
+  "initCountdownMs": 15000,
+  "startSound": "/sounds/start.wav",
+  "endSound": "/sounds/end.wav"
 }

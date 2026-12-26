@@ -19,14 +19,20 @@
   };
 
   const CDN_SOUNDS = [
-    { name: 'blip.mp3 (cdn)', url: 'https://cdn.jsdelivr.net/gh/replit/kaboom@2000.2.9/assets/sounds/blip.mp3' },
+    { name: 'mystic.mp3 (cdn)', url: 'https://cdn.jsdelivr.net/gh/replit/kaboom@2000.2.9/assets/sounds/mystic.mp3' },
     { name: 'notice.mp3 (cdn)', url: 'https://cdn.jsdelivr.net/gh/replit/kaboom@2000.2.9/assets/sounds/notice.mp3' },
     { name: 'signal.mp3 (cdn)', url: 'https://cdn.jsdelivr.net/gh/replit/kaboom@2000.2.9/assets/sounds/signal.mp3' },
     { name: 'error.mp3 (cdn)', url: 'https://cdn.jsdelivr.net/gh/replit/kaboom@2000.2.9/assets/sounds/error.mp3' },
-    { name: 'bell.mp3 (cdn)', url: 'https://cdn.jsdelivr.net/gh/replit/kaboom@2000.2.9/assets/sounds/bell.mp3' },
+    { name: 'portal.mp3 (cdn)', url: 'https://cdn.jsdelivr.net/gh/replit/kaboom@2000.2.9/assets/sounds/portal.mp3' },
     { name: 'off.mp3 (cdn)', url: 'https://cdn.jsdelivr.net/gh/replit/kaboom@2000.2.9/assets/sounds/off.mp3' },
     { name: 'beep_short (google)', url: 'https://actions.google.com/sounds/v1/alarms/beep_short.ogg' },
-    { name: 'watch alarm (google)', url: 'https://actions.google.com/sounds/v1/alarms/digital_watch_alarm_long.ogg' },
+  ];
+
+  // Bundled sounds shipped in public/sounds — always listed, even without a server/manifest.
+  const BUNDLED_SOUNDS = [
+    { name: 'start.wav', url: '/sounds/start.wav' },
+    { name: 'end.wav', url: '/sounds/end.wav' },
+    { name: 'beep.wav', url: '/sounds/beep.wav' },
   ];
 
   async function resolveApiBase() {
@@ -147,11 +153,20 @@
     const curStart = selStart.value;
     const curEnd = selEnd.value;
     let files = [];
-    if (API_BASE) { try { files = await api('/api/sounds'); } catch { files = []; } }
+    if (API_BASE) {
+      try { files = await api('/api/sounds'); } catch { files = []; }
+    } else {
+      // Static mode (e.g. Netlify): list bundled sounds from the manifest.
+      try {
+        const r = await fetch('sounds/manifest.json', { cache: 'no-store' });
+        if (r.ok) files = await r.json();
+      } catch { files = []; }
+    }
     const list = [
       { name: 'none', url: 'none' },
       { name: 'beep (generated)', url: 'beep' },
       ...CDN_SOUNDS,
+      ...BUNDLED_SOUNDS,
       ...files,
     ];
     const seen = new Set();
@@ -219,6 +234,7 @@
       renderLog();
       if (S.lapIndex >= config.laps) {
         S.phase = 'done';
+        playSound(config.endSound);
         setStatus('done', 'done');
         renderClock(now);
         return;
@@ -249,6 +265,7 @@
     $('totalElapsed').textContent = fmtInt(S.totalMs + Math.max(0, now - S.lapStartAbs)) + ' elapsed';
     $('phase').textContent = S.phase;
     $('phase').className = 'phase ' + S.phase;
+    $('barFill').dataset.phase = S.phase;
     $('barFill').style.width = pct + '%';
   }
 

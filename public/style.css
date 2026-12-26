@@ -100,8 +100,9 @@ h1 { font-size: 22px; margin: 0; }
   background: var(--accent);
   transition: width 0.1s linear;
 }
-.phase.rest #barFill { background: #9db8ff; }
-.phase.countdown #barFill { background: var(--accent2); }
+#barFill[data-phase="rest"], #barFill[data-phase="countdown"] {
+  background: var(--accent2);
+}
 
 .controls {
   margin-top: 18px;

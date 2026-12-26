@@ -6,7 +6,7 @@ const ROOT = __dirname;
 const PUBLIC = path.join(ROOT, 'public');
 const DATA = path.join(ROOT, 'data');
 const CONFIG_FILE = path.join(DATA, 'config.json');
-const SOUNDS_DIR = path.join(ROOT, 'sounds');
+const SOUNDS_DIR = path.join(PUBLIC, 'sounds');
 const PORT = process.env.PORT || 3000;
 
 const MIME = {

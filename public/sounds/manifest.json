@@ -1,0 +1,5 @@
+[
+  { "name": "start.wav", "url": "/sounds/start.wav" },
+  { "name": "end.wav", "url": "/sounds/end.wav" },
+  { "name": "beep.wav", "url": "/sounds/beep.wav" }
+]
